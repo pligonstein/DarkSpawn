@@ -5,11 +5,14 @@ from ui.health_bar import HealthBar
 from characters.player import Player
 from characters.enemies.wizard import Wizard
 from gameplay.battle_session import BattleSession
+from gameplay.player_profile import PlayerProfile
 
 
 class Level1:
 
-    def __init__(self, screen):
+    def __init__(self, screen, player_profile=None):
+
+        self.player_profile = player_profile or PlayerProfile()
 
         self.screen = screen
         self.WIDTH, self.HEIGHT = screen.get_size()
@@ -180,6 +183,7 @@ class Level1:
             # the initial tuning value for both basic attacks.
             player_attack_damage=10,
             enemy_attack_damage=10,
+            player_profile=self.player_profile,
         )
 
 

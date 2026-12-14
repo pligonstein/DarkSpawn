@@ -26,6 +26,7 @@ class BattleSession:
         player_attack_damage=10,
         enemy_attack_damage=10,
         enemy_turn_delay_ms=500,
+        player_profile=None,
     ):
         if player_attack_damage < 0 or enemy_attack_damage < 0:
             raise ValueError("Attack damage cannot be negative.")
@@ -34,6 +35,7 @@ class BattleSession:
 
         self.player = player
         self.enemy = enemy
+        self.player_profile = player_profile
         self.player_attack_damage = player_attack_damage
         self.enemy_attack_damage = enemy_attack_damage
         self.enemy_turn_delay_ms = enemy_turn_delay_ms
@@ -105,7 +107,12 @@ class BattleSession:
             self._enemy_turn_elapsed_ms += dt
 
             if self._enemy_turn_elapsed_ms >= self.enemy_turn_delay_ms:
-                self.player.take_damage(self.enemy_attack_damage)
+                modifiers = self._combat_modifiers()
+                damage = self._scaled_damage(
+                    self.enemy_attack_damage,
+                    modifiers["damage_taken_multiplier"],
+                )
+                self.player.take_damage(damage)
 
                 if not self._finish_if_needed():
                     self.turn_state = self.PLAYER_TURN
@@ -114,8 +121,26 @@ class BattleSession:
         if self._player_damage_applied:
             return
 
-        self.enemy.take_damage(self.player_attack_damage)
+        modifiers = self._combat_modifiers()
+        damage = self._scaled_damage(
+            self.player_attack_damage,
+            modifiers["attack_multiplier"],
+        )
+        self.enemy.take_damage(damage)
         self._player_damage_applied = True
+
+    def _combat_modifiers(self):
+        if self.player_profile is None:
+            return {
+                "attack_multiplier": 1.0,
+                "damage_taken_multiplier": 1.0,
+            }
+
+        return self.player_profile.get_combat_modifiers()
+
+    @staticmethod
+    def _scaled_damage(base_damage, multiplier):
+        return max(0, int(base_damage * multiplier + 0.5))
 
     def _finish_if_needed(self):
         """Set the battle outcome when either combatant has run out of HP."""

@@ -4,6 +4,7 @@ import pygame
 from screens.main_menu import MainMenu
 from screens.map import MapScreen
 from screens.level1 import Level1
+from gameplay.player_profile import PlayerProfile
 
 pygame.init()
 
@@ -31,7 +32,8 @@ clock = pygame.time.Clock()
 
 main_menu = MainMenu(screen)
 map_screen = MapScreen(screen)
-level1 = Level1(screen)
+player_profile = PlayerProfile()
+level1 = Level1(screen, player_profile)
 
 current_screen = "menu"
 

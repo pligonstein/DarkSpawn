@@ -1,0 +1,1 @@
+"""Static item definitions used by gameplay systems."""
