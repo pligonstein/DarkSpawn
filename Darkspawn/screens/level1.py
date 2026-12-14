@@ -4,6 +4,7 @@ import pygame
 from ui.health_bar import HealthBar
 from characters.player import Player
 from characters.enemies.wizard import Wizard
+from gameplay.battle_session import BattleSession
 
 
 class Level1:
@@ -169,10 +170,17 @@ class Level1:
         )
 
         # --------------------------------------------------
-        # COMBAT STATE
+        # BATTLE RULES AND TURN STATE
         # --------------------------------------------------
 
-        self.combat_state = "ongoing"
+        self.battle = BattleSession(
+            self.player,
+            self.enemy,
+            # The temporary H/J controls dealt 10 damage, so keep that as
+            # the initial tuning value for both basic attacks.
+            player_attack_damage=10,
+            enemy_attack_damage=10,
+        )
 
 
     # --------------------------------------------------
@@ -226,22 +234,7 @@ class Level1:
 
             # BASIC ATTACK
             if event.key == pygame.K_SPACE:
-
-                if self.combat_state == "ongoing":
-
-                    self.player.start_attack(
-                        self.enemy.position
-                    )
-
-            # TEMPORARY: Damage Wizard
-            elif event.key == pygame.K_h:
-
-                self.enemy.take_damage(10)
-
-            # TEMPORARY: Damage Player
-            elif event.key == pygame.K_j:
-
-                self.player.take_damage(10)
+                self.battle.player_attack()
 
         return None
     # --------------------------------------------------
@@ -255,21 +248,7 @@ class Level1:
             return
 
         # Don't update characters after combat ends
-        if self.combat_state != "ongoing":
-            return
-
-        # --------------------------------------------------
-        # CHECK DEATH
-        # --------------------------------------------------
-
-        if not self.player.is_alive():
-
-            self.combat_state = "defeat"
-            return
-
-        if not self.enemy.is_alive():
-
-            self.combat_state = "victory"
+        if self.battle.combat_state != "ongoing":
             return
 
         # --------------------------------------------------
@@ -278,6 +257,7 @@ class Level1:
 
         self.player.update(dt)
         self.enemy.update(dt)
+        self.battle.update(dt)
 
     # --------------------------------------------------
     # DRAW
@@ -326,11 +306,11 @@ class Level1:
         # COMBAT RESULT
         # --------------------------------------------------
 
-        if self.combat_state == "victory":
+        if self.battle.combat_state == "victory":
 
             image = self.victory_image
 
-        elif self.combat_state == "defeat":
+        elif self.battle.combat_state == "defeat":
 
             image = self.defeat_image
 
