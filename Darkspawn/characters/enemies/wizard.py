@@ -28,8 +28,14 @@ class Wizard:
         self.frame_duration = 125
 
         self.wizard_height = 500
+        self.attack_duration_ms = 700
+        self.attack_anchor_x_ratio = 0.78
+
+        self.is_attacking = False
+        self.attack_timer = 0
 
         self.load_idle_animation()
+        self.load_attack_animation()
 
     # --------------------------------------------------
     # LOAD IDLE ANIMATION
@@ -68,7 +74,37 @@ class Wizard:
     # UPDATE
     # --------------------------------------------------
 
+    def load_attack_animation(self):
+
+        image = pygame.image.load(
+            "assets/images/Enemies/Wizard_attack.png"
+        ).convert_alpha()
+
+        original_width, original_height = image.get_size()
+        attack_width = int(
+            original_width * self.wizard_height / original_height
+        )
+        self.attack_image = pygame.transform.scale(
+            image,
+            (attack_width, self.wizard_height)
+        )
+
+    def start_attack(self):
+        if self.is_attacking or not self.is_alive():
+            return False
+
+        self.is_attacking = True
+        self.attack_timer = 0
+        return True
+
     def update(self, dt):
+
+        if self.is_attacking:
+            self.attack_timer += dt
+            if self.attack_timer >= self.attack_duration_ms:
+                self.is_attacking = False
+                self.attack_timer = 0
+            return
 
         self.animation_timer += dt
 
@@ -88,11 +124,18 @@ class Wizard:
 
     def draw(self, screen):
 
-        image = self.idle_frames[self.current_frame]
-
-        rect = image.get_rect(
-            midbottom=self.position
-        )
+        if self.is_attacking:
+            image = self.attack_image
+            rect = image.get_rect()
+            rect.left = round(
+                self.position.x - image.get_width() * self.attack_anchor_x_ratio
+            )
+            rect.bottom = round(self.position.y)
+        else:
+            image = self.idle_frames[self.current_frame]
+            rect = image.get_rect(
+                midbottom=self.position
+            )
 
         screen.blit(
             image,

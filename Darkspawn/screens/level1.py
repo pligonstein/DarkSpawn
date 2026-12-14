@@ -2,6 +2,7 @@
 import pygame
 
 from ui.health_bar import HealthBar
+from ui.combat_hud import CombatHUD, ENEMY_GUARD_COLOR, PLAYER_GUARD_COLOR
 from characters.player import Player
 from characters.enemies.wizard import Wizard
 from gameplay.battle_session import BattleSession
@@ -16,6 +17,7 @@ class Level1:
 
         self.screen = screen
         self.WIDTH, self.HEIGHT = screen.get_size()
+        self.combat_hud = CombatHUD(self.WIDTH, self.HEIGHT)
 
         # --------------------------------------------------
         # BACKGROUND
@@ -63,6 +65,18 @@ class Level1:
         )
 
         # --------------------------------------------------
+        player_guard_direction = 1 if self.player.position.x < self.WIDTH / 2 else -1
+        enemy_guard_direction = 1 if self.enemy.position.x < self.WIDTH / 2 else -1
+        player_frame = self.player.idle_frames[0]
+        enemy_frame = self.enemy.idle_frames[0]
+        self.player_guard_icon_position = (
+            round(self.player.position.x + player_guard_direction * (player_frame.get_width() / 2 + 38)),
+            round(self.player.position.y - 315),
+        )
+        self.enemy_guard_icon_position = (
+            round(self.enemy.position.x + enemy_guard_direction * (enemy_frame.get_width() / 2 + 38)),
+            round(self.enemy.position.y - 315),
+        )
         # HEALTH BARS
         # --------------------------------------------------
 
@@ -184,6 +198,9 @@ class Level1:
             player_attack_damage=10,
             enemy_attack_damage=10,
             player_profile=self.player_profile,
+            enemy_defend_chance=0.30,
+            player_guard_reduction=0.50,
+            enemy_guard_reduction=0.75,
         )
 
 
@@ -236,9 +253,12 @@ class Level1:
 
         if event.type == pygame.KEYDOWN:
 
-            # BASIC ATTACK
+            # BASIC ATTACK / DEFEND
             if event.key == pygame.K_SPACE:
                 self.battle.player_attack()
+
+            elif event.key == pygame.K_d:
+                self.battle.player_defend()
 
         return None
     # --------------------------------------------------
@@ -253,6 +273,10 @@ class Level1:
 
         # Don't update characters after combat ends
         if self.battle.combat_state != "ongoing":
+            # Finish active visuals after the result is decided.
+            if self.enemy.is_attacking:
+                self.enemy.update(dt)
+            self.battle.update(dt)
             return
 
         # --------------------------------------------------
@@ -264,6 +288,15 @@ class Level1:
         self.battle.update(dt)
 
     # --------------------------------------------------
+    def _defend_sparkle_elapsed(self, actor_is_player):
+        for popup in reversed(self.battle.popups):
+            if (
+                popup["text"] == "DEFEND"
+                and popup["actor_is_player"] == actor_is_player
+            ):
+                elapsed = popup["elapsed_ms"]
+                return elapsed if elapsed < 320 else None
+        return None
     # DRAW
     # --------------------------------------------------
 
@@ -290,6 +323,21 @@ class Level1:
 
             self.enemy.draw(self.screen)
 
+        if self.battle.player_guarding:
+            self.combat_hud.draw_guard_indicator(
+                self.screen,
+                self.player_guard_icon_position,
+                PLAYER_GUARD_COLOR,
+                self._defend_sparkle_elapsed(True),
+            )
+
+        if self.battle.enemy_guarding:
+            self.combat_hud.draw_guard_indicator(
+                self.screen,
+                self.enemy_guard_icon_position,
+                ENEMY_GUARD_COLOR,
+                self._defend_sparkle_elapsed(False),
+            )
         # --------------------------------------------------
         # HEALTH BARS
         # --------------------------------------------------
@@ -305,6 +353,22 @@ class Level1:
             self.enemy.hp,
             self.enemy.max_hp
         )
+
+        if self.battle.player_guarding:
+            self.combat_hud.draw_guard_badge(
+                self.screen,
+                self.player_health_bar.rect,
+                self.battle.player_guard_reduction,
+                PLAYER_GUARD_COLOR,
+            )
+
+        if self.battle.enemy_guarding:
+            self.combat_hud.draw_guard_badge(
+                self.screen,
+                self.enemy_health_bar.rect,
+                self.battle.enemy_guard_reduction,
+                ENEMY_GUARD_COLOR,
+            )
 
                 # --------------------------------------------------
         # COMBAT RESULT
@@ -335,6 +399,11 @@ class Level1:
                 image,
                 image_rect
             )
+
+        if self.battle.player_can_act:
+            self.combat_hud.draw_action_hints(self.screen)
+
+        self.combat_hud.draw_popups(self.screen, self.battle.popups)
 
         # --------------------------------------------------
         # PAUSE MENU
