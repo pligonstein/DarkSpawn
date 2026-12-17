@@ -1,5 +1,6 @@
 
 import pygame
+import random
 
 
 class Wizard:
@@ -30,6 +31,11 @@ class Wizard:
         self.wizard_height = 500
         self.attack_duration_ms = 700
         self.attack_anchor_x_ratio = 0.78
+        self.focus_cap = 100
+        self.special_focus_required = 75
+        self.attack_damage = 10
+        self.defend_chance = 0.30
+        self.special_heal_amount = 15
 
         self.is_attacking = False
         self.attack_timer = 0
@@ -96,6 +102,18 @@ class Wizard:
         self.is_attacking = True
         self.attack_timer = 0
         return True
+
+    def choose_action(self, focus):
+        if focus >= self.special_focus_required and self.hp < self.max_hp:
+            return "heal"
+        if random.random() < self.defend_chance:
+            return "defend"
+        return "attack"
+
+    def use_special(self):
+        healed = min(self.special_heal_amount, self.max_hp - self.hp)
+        self.hp += healed
+        return healed
 
     def update(self, dt):
 

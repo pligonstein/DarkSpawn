@@ -73,7 +73,7 @@ class PlayerProfile:
         return sorted(items, key=lambda item: item.name.casefold())
 
     def get_combat_modifiers(self):
-        """Resolve the current loadout into multipliers used in battle."""
+        """Resolve the current loadout into values used by battle logic."""
         weapon = self.get_equipped_item(WEAPON_SLOT)
         amulet = self.get_equipped_item(AMULET_SLOT)
 
@@ -81,7 +81,18 @@ class PlayerProfile:
             "attack_multiplier": (
                 weapon.attack_multiplier if weapon is not None else 1.0
             ),
+            "special_damage_multiplier": (
+                weapon.special_damage_multiplier if weapon is not None else 1.0
+            ),
+            "special_focus_required_multiplier": (
+                weapon.special_focus_required_multiplier
+                if weapon is not None
+                else 1.0
+            ),
             "damage_taken_multiplier": (
                 amulet.damage_taken_multiplier if amulet is not None else 1.0
+            ),
+            "focus_cap_multiplier": (
+                amulet.focus_cap_multiplier if amulet is not None else 1.0
             ),
         }

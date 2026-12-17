@@ -49,11 +49,25 @@ class Player:
             (attack_width, self.character_height)
         )
 
+        self.special_attack_image = pygame.image.load(
+            "assets/images/Main_character/Special_attack.png"
+        ).convert_alpha()
+        special_width = int(
+            self.special_attack_image.get_width()
+            * self.character_height
+            / self.special_attack_image.get_height()
+        )
+        self.special_attack_image = pygame.transform.scale(
+            self.special_attack_image,
+            (special_width, self.character_height),
+        )
+
         # --------------------------------------------------
         # ATTACK SETTINGS
         # --------------------------------------------------
 
         self.is_attacking = False
+        self.is_special_attack = False
         self.attack_phase = None
         self.attack_timer = 0
 
@@ -64,6 +78,7 @@ class Player:
 
         self.vanish_duration = 250
         self.slash_duration = 400
+        self.special_slash_duration = self.slash_duration
         self.recovery_duration = 250
 
     # --------------------------------------------------
@@ -99,12 +114,13 @@ class Player:
     # START ATTACK
     # --------------------------------------------------
 
-    def start_attack(self, target_position):
+    def start_attack(self, target_position, is_special=False):
 
         if self.is_attacking or not self.is_alive():
             return
 
         self.is_attacking = True
+        self.is_special_attack = is_special
         self.attack_phase = "vanishing"
         self.attack_timer = 0
 
@@ -142,13 +158,24 @@ class Player:
 
                     self.position = self.attack_position.copy()
 
-                    self.attack_phase = "slash"
+                    self.attack_phase = (
+                        "special_slash" if self.is_special_attack else "slash"
+                    )
                     self.attack_timer = 0
 
             # HOLD SLASH ANIMATION
             elif self.attack_phase == "slash":
 
                 if self.attack_timer >= self.slash_duration:
+
+                    self.position = self.original_position.copy()
+
+                    self.attack_phase = "recovery"
+                    self.attack_timer = 0
+
+            elif self.attack_phase == "special_slash":
+
+                if self.attack_timer >= self.special_slash_duration:
 
                     self.position = self.original_position.copy()
 
@@ -190,6 +217,12 @@ class Player:
 
         # Player is invisible during the teleport delay
         if self.is_attacking and self.attack_phase == "vanishing":
+            return
+
+        if self.is_attacking and self.attack_phase == "special_slash":
+            image = self.special_attack_image
+            rect = image.get_rect(midbottom=self.position)
+            screen.blit(image, rect)
             return
 
         if self.is_attacking and self.attack_phase == "slash":

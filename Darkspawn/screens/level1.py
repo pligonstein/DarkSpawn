@@ -198,7 +198,6 @@ class Level1:
             player_attack_damage=10,
             enemy_attack_damage=10,
             player_profile=self.player_profile,
-            enemy_defend_chance=0.30,
             player_guard_reduction=0.50,
             enemy_guard_reduction=0.75,
         )
@@ -253,12 +252,15 @@ class Level1:
 
         if event.type == pygame.KEYDOWN:
 
-            # BASIC ATTACK / DEFEND
+            # BASIC / SPECIAL ATTACKS / DEFEND
             if event.key == pygame.K_SPACE:
                 self.battle.player_attack()
 
             elif event.key == pygame.K_d:
                 self.battle.player_defend()
+
+            elif event.key == pygame.K_f:
+                self.battle.player_special()
 
         return None
     # --------------------------------------------------
@@ -286,6 +288,15 @@ class Level1:
         self.player.update(dt)
         self.enemy.update(dt)
         self.battle.update(dt)
+        if self.battle.turn_state == BattleSession.ENEMY_ACTION_PENDING:
+            action = self.enemy.choose_action(self.battle.enemy_focus)
+            if action == "heal":
+                healed = self.enemy.use_special()
+                self.battle.enemy_healed(healed)
+            elif action == "defend":
+                self.battle.enemy_defend()
+            else:
+                self.battle.enemy_attack()
 
     # --------------------------------------------------
     def _defend_sparkle_elapsed(self, actor_is_player):
@@ -297,6 +308,36 @@ class Level1:
                 elapsed = popup["elapsed_ms"]
                 return elapsed if elapsed < 320 else None
         return None
+
+    def _heal_sparkle_elapsed(self):
+        for popup in reversed(self.battle.popups):
+            if popup.get("kind") == "heal":
+                elapsed = popup["elapsed_ms"]
+                return elapsed if elapsed < 650 else None
+        return None
+
+    def _draw_heal_sparkles(self):
+        elapsed = self._heal_sparkle_elapsed()
+        if elapsed is None:
+            return
+
+        # A few crisp pixel crosses rise around the Wizard during the heal.
+        phase = int(elapsed // 90)
+        center_x = round(self.enemy.position.x)
+        center_y = round(self.enemy.position.y - self.enemy.wizard_height * 0.55)
+        sparkles = ((-118, -44), (-72, -82), (-34, -58), (42, -18), (88, 24), (132, 16))
+        colors = ((115, 245, 133), (72, 196, 103), (184, 255, 164))
+        for index, (offset_x, offset_y) in enumerate(sparkles):
+            x = center_x + offset_x + ((phase + index) % 3 - 1) * 3
+            y = center_y + offset_y - (phase % 3) * 3
+            size = 5 if index % 2 else 7
+            color = colors[(index + phase) % len(colors)]
+            pygame.draw.rect(self.screen, color, (x, y, size, size))
+            pygame.draw.rect(
+                self.screen,
+                color,
+                (x + size // 2 - 1, y - 3, 3, size + 6),
+            )
     # DRAW
     # --------------------------------------------------
 
@@ -322,6 +363,8 @@ class Level1:
         if self.enemy.is_alive():
 
             self.enemy.draw(self.screen)
+
+        self._draw_heal_sparkles()
 
         if self.battle.player_guarding:
             self.combat_hud.draw_guard_indicator(
@@ -352,6 +395,33 @@ class Level1:
             self.screen,
             self.enemy.hp,
             self.enemy.max_hp
+        )
+
+        self.combat_hud.draw_focus_meter(
+            self.screen,
+            pygame.Rect(
+                self.player_health_bar.rect.left,
+                self.player_health_bar.rect.bottom + 6,
+                self.player_health_bar.rect.width,
+                40,
+            ),
+            self.battle.player_focus,
+            self.battle.player_focus_cap,
+            self.battle.player_special_focus_required,
+            "PLAYER",
+        )
+        self.combat_hud.draw_focus_meter(
+            self.screen,
+            pygame.Rect(
+                self.enemy_health_bar.rect.left,
+                self.enemy_health_bar.rect.top - 44,
+                self.enemy_health_bar.rect.width,
+                40,
+            ),
+            self.battle.enemy_focus,
+            self.battle.enemy_focus_cap,
+            self.battle.enemy_special_focus_required,
+            "WIZARD",
         )
 
         if self.battle.player_guarding:
@@ -401,7 +471,13 @@ class Level1:
             )
 
         if self.battle.player_can_act:
-            self.combat_hud.draw_action_hints(self.screen)
+            self.combat_hud.draw_action_hints(
+                self.screen,
+                self.battle.player_can_use_special,
+                self.battle.player_focus,
+                self.battle.player_focus_cap,
+                self.battle.player_special_focus_required,
+            )
 
         self.combat_hud.draw_popups(self.screen, self.battle.popups)
 
