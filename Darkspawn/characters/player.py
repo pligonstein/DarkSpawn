@@ -1,10 +1,11 @@
 
 import pygame
+from content.items import WEAPON_SLOT
 
 
 class Player:
 
-    def __init__(self, position):
+    def __init__(self, position, player_profile=None):
 
         # Position is controlled by the level
         self.position = pygame.Vector2(position)
@@ -13,7 +14,8 @@ class Player:
         # HEALTH
         # --------------------------------------------------
 
-        self.max_hp = 100
+        modifiers = player_profile.get_combat_modifiers() if player_profile else {}
+        self.max_hp = 100 + modifiers.get("health_bonus", 0)
         self.hp = self.max_hp
 
         # --------------------------------------------------
@@ -34,9 +36,14 @@ class Player:
         # ATTACK IMAGE
         # --------------------------------------------------
 
-        self.attack_image = pygame.image.load(
-            "assets/images/Main_character/Dagger_slash.png"
-        ).convert_alpha()
+        weapon = player_profile.get_equipped_item(WEAPON_SLOT) if player_profile else None
+        self.weapon = weapon
+        attack_frame_path = (
+            weapon.attack_frame_path
+            if weapon is not None
+            else "assets/images/Main_character/Dagger_slash.png"
+        )
+        self.attack_image = pygame.image.load(attack_frame_path).convert_alpha()
 
         original_width, original_height = self.attack_image.get_size()
 
@@ -49,9 +56,12 @@ class Player:
             (attack_width, self.character_height)
         )
 
-        self.special_attack_image = pygame.image.load(
-            "assets/images/Main_character/Special_attack.png"
-        ).convert_alpha()
+        special_frame_path = (
+            weapon.special_attack_frame_path
+            if weapon is not None
+            else "assets/images/Main_character/Special_attack.png"
+        )
+        self.special_attack_image = pygame.image.load(special_frame_path).convert_alpha()
         special_width = int(
             self.special_attack_image.get_width()
             * self.character_height
@@ -74,7 +84,7 @@ class Player:
         self.original_position = self.position.copy()
         self.attack_position = self.position.copy()
 
-        self.snap_distance = 600
+        self.snap_distance = weapon.teleport_distance if weapon is not None else 600
 
         self.vanish_duration = 250
         self.slash_duration = 400
@@ -136,6 +146,8 @@ class Player:
             self.position.x + direction * self.snap_distance,
             self.position.y
         )
+        if is_special and self.weapon is not None:
+            self.attack_position.y -= self.weapon.special_teleport_lift
 
     # --------------------------------------------------
     # UPDATE

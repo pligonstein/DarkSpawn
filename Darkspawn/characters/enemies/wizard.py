@@ -4,6 +4,8 @@ import random
 
 
 class Wizard:
+    display_name = "Wizard"
+
 
     def __init__(self, position):
 
@@ -49,13 +51,11 @@ class Wizard:
 
     def load_idle_animation(self):
 
-        wizard_path = "assets/images/Enemies/"
+        wizard_path = "assets/images/Enemies/Wizard/"
 
         for i in range(1, 7):
 
-            image = pygame.image.load(
-                wizard_path + f"Wizard{i}.png"
-            ).convert_alpha()
+            image = pygame.image.load(wizard_path + f"Wizard{i}.png").convert_alpha()
 
             # Preserve aspect ratio
             original_width, original_height = image.get_size()
@@ -83,7 +83,7 @@ class Wizard:
     def load_attack_animation(self):
 
         image = pygame.image.load(
-            "assets/images/Enemies/Wizard_attack.png"
+            "assets/images/Enemies/Wizard/Wizard_attack.png"
         ).convert_alpha()
 
         original_width, original_height = image.get_size()
@@ -140,7 +140,7 @@ class Wizard:
     # DRAW
     # --------------------------------------------------
 
-    def draw(self, screen):
+    def draw(self, screen, alpha=255):
 
         if self.is_attacking:
             image = self.attack_image
@@ -155,10 +155,10 @@ class Wizard:
                 midbottom=self.position
             )
 
-        screen.blit(
-            image,
-            rect
-        )
+        if alpha < 255:
+            image = image.copy()
+            image.set_alpha(alpha)
+        screen.blit(image, rect)
 
     # --------------------------------------------------
     # TAKE DAMAGE

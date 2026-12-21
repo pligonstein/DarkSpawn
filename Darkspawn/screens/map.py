@@ -4,9 +4,10 @@ import pygame
 
 class MapScreen:
 
-    def __init__(self, screen):
+    def __init__(self, screen, progress=None):
 
         self.screen = screen
+        self.progress = progress
         self.WIDTH, self.HEIGHT = screen.get_size()
 
         # --------------------------------------------------
@@ -57,6 +58,15 @@ class MapScreen:
             self.back_button_width,
             self.back_button_height
         )
+        self.armory_rect = pygame.Rect(self.WIDTH - 330, self.HEIGHT - 105, 300, 75)
+        self.armory_normal = pygame.transform.scale(
+            pygame.image.load(self.BUTTON_PATH + "armory_normal.png").convert_alpha(),
+            self.armory_rect.size,
+        )
+        self.armory_selected = pygame.transform.scale(
+            pygame.image.load(self.BUTTON_PATH + "armory_selected.png").convert_alpha(),
+            self.armory_rect.size,
+        )
 
         # --------------------------------------------------
         # MAP LOCATIONS
@@ -66,8 +76,10 @@ class MapScreen:
             pygame.Vector2(
                 self.WIDTH * 0.505,
                 self.HEIGHT * 0.845
-            )
+            ),
+            pygame.Vector2(self.WIDTH * 0.3605, self.HEIGHT * 0.72),
         ]
+        self.prompt_font = pygame.font.Font(None, 32)
 
         self.selected_location = None
 
@@ -89,6 +101,8 @@ class MapScreen:
                 # Back button
                 if self.back_button_rect.collidepoint(event.pos):
                     return "menu"
+                if self.armory_rect.collidepoint(event.pos):
+                    return "armory"
 
                 # Map locations
                 mouse_position = pygame.Vector2(event.pos)
@@ -97,9 +111,15 @@ class MapScreen:
 
                     if mouse_position.distance_to(location) <= 30:
 
+                        if i == 0 and self.progress and self.progress.is_level_complete("level1"):
+                            return None
+                        if i == 1:
+                            if not self.progress or not self.progress.is_level_complete("level1"):
+                                return None
+                            if self.progress.is_level_complete("level2"):
+                                return None
                         self.selected_location = i
-
-                        return "encounter"
+                        return "encounter" if i == 0 else "level2"
 
         return None
 
@@ -114,6 +134,30 @@ class MapScreen:
             self.map_background,
             (0, 0)
         )
+
+        completed1 = self.progress and self.progress.is_level_complete("level1")
+        completed2 = self.progress and self.progress.is_level_complete("level2")
+        if completed1:
+            self._draw_pixel_x(self.map_locations[0])
+        else:
+            pygame.draw.circle(self.screen, (235, 190, 130), self.map_locations[0], 10)
+        if completed2:
+            self._draw_pixel_x(self.map_locations[1])
+        elif completed1:
+            pygame.draw.circle(self.screen, (235, 190, 130), self.map_locations[1], 10)
+
+        mouse = pygame.Vector2(pygame.mouse.get_pos())
+        for i, location in enumerate(self.map_locations):
+            if mouse.distance_to(location) <= 30:
+                label = "Level 1" if i == 0 else "Level 2"
+                prompt = ("Completed" if completed1 else "Click to enter") if i == 0 else (
+                    "Completed" if completed2 else "Click to enter Level 2" if completed1 else "Complete Level 1 to unlock"
+                )
+                text = self.prompt_font.render(f"{label}  •  {prompt}", True, (245, 230, 205))
+                panel = text.get_rect(midbottom=(round(location.x), round(location.y - 28))).inflate(22, 14)
+                pygame.draw.rect(self.screen, (25, 20, 28), panel)
+                pygame.draw.rect(self.screen, (130, 102, 82), panel, 2)
+                self.screen.blit(text, text.get_rect(center=panel.center))
 
         # # Map locations
         # for i, location in enumerate(self.map_locations):
@@ -146,3 +190,17 @@ class MapScreen:
             button,
             self.back_button_rect
         )
+        armory_button = self.armory_selected if self.armory_rect.collidepoint(pygame.mouse.get_pos()) else self.armory_normal
+        self.screen.blit(armory_button, self.armory_rect)
+
+    def _draw_pixel_x(self, location):
+        pattern = ("#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#")
+        block = 7
+        left = round(location.x - len(pattern[0]) * block / 2)
+        top = round(location.y - len(pattern) * block / 2)
+        for row, line in enumerate(pattern):
+            for column, pixel in enumerate(line):
+                if pixel == "#":
+                    rect = pygame.Rect(left + column * block, top + row * block, block, block)
+                    pygame.draw.rect(self.screen, (22, 14, 18), rect.move(2, 2))
+                    pygame.draw.rect(self.screen, (185, 54, 57), rect)

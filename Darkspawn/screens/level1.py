@@ -7,13 +7,22 @@ from characters.player import Player
 from characters.enemies.wizard import Wizard
 from gameplay.battle_session import BattleSession
 from gameplay.player_profile import PlayerProfile
+from content.items import ITEMS, WITCHMARKED_DAGGER_ID
 
 
 class Level1:
+    LEVEL_ID = "level1"
+    BACKGROUND_PATH = "assets/images/Level1/level1.png"
+    ENEMY_CLASS = Wizard
+    REWARD_ITEM_ID = WITCHMARKED_DAGGER_ID
+    REWARD_IMAGE_PATH = "assets/images/Items/Witchmarked dagger.png"
 
-    def __init__(self, screen, player_profile=None):
+    def __init__(self, screen, player_profile=None, progress=None):
 
         self.player_profile = player_profile or PlayerProfile()
+        self.progress = progress
+        self.level_id = self.LEVEL_ID
+        self.reward_item_id = self.REWARD_ITEM_ID
 
         self.screen = screen
         self.WIDTH, self.HEIGHT = screen.get_size()
@@ -24,7 +33,7 @@ class Level1:
         # --------------------------------------------------
 
         self.background = pygame.image.load(
-            "assets/images/Level1/level1.png"
+            self.BACKGROUND_PATH
         ).convert()
 
         self.background = pygame.transform.scale(
@@ -45,6 +54,16 @@ class Level1:
         self.defeat_image = pygame.image.load(
             result_path + "Defeat.png"
         ).convert_alpha()
+        self.reward_item = ITEMS[self.reward_item_id]
+        self.reward_image = pygame.image.load(
+            self.REWARD_IMAGE_PATH
+        ).convert_alpha()
+        self.reward_image = pygame.transform.scale(self.reward_image, (240, 136))
+        self.result_title_font = pygame.font.Font(None, 76)
+        self.result_body_font = pygame.font.Font(None, 38)
+        self.end_phase = None
+        self.end_elapsed_ms = 0
+        self.reward_granted = False
 
         # --------------------------------------------------
         # CHARACTERS
@@ -54,10 +73,11 @@ class Level1:
             (
                 self.WIDTH // 5,
                 self.HEIGHT - 300
-            )
+            ),
+            self.player_profile,
         )
 
-        self.enemy = Wizard(
+        self.enemy = self.ENEMY_CLASS(
             (
                 self.WIDTH * 4 // 5.5,
                 self.HEIGHT - 300
@@ -209,6 +229,14 @@ class Level1:
 
     def handle_event(self, event):
 
+        if self.end_phase == "menu":
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if self.exit_rect.collidepoint(event.pos):
+                    return "map"
+            return None
+        if self.end_phase:
+            return None
+
         # --------------------------------------------------
         # ESCAPE: PAUSE / RESUME
         # --------------------------------------------------
@@ -273,6 +301,26 @@ class Level1:
         if self.paused:
             return
 
+        if self.end_phase:
+            self.end_elapsed_ms += dt
+            if self.end_phase == "attack":
+                self.player.update(dt)
+                if not self.player.is_attacking:
+                    self.end_phase = "death_pause"
+                    self.end_elapsed_ms = 0
+            elif self.end_phase == "death_pause" and self.end_elapsed_ms >= 650:
+                self.end_phase = "post_death_delay"
+                self.end_elapsed_ms = 0
+            elif self.end_phase == "post_death_delay" and self.end_elapsed_ms >= 450:
+                self.end_phase = "menu"
+                self.end_elapsed_ms = 0
+                if not self.reward_granted:
+                    self.player_profile.add_item(self.reward_item_id)
+                    if self.progress:
+                        self.progress.complete_level(self.level_id, self.reward_item_id)
+                    self.reward_granted = True
+            return
+
         # Don't update characters after combat ends
         if self.battle.combat_state != "ongoing":
             # Finish active visuals after the result is decided.
@@ -288,6 +336,9 @@ class Level1:
         self.player.update(dt)
         self.enemy.update(dt)
         self.battle.update(dt)
+        if self.battle.combat_state == "victory":
+            self.end_phase = "attack"
+            self.end_elapsed_ms = 0
         if self.battle.turn_state == BattleSession.ENEMY_ACTION_PENDING:
             action = self.enemy.choose_action(self.battle.enemy_focus)
             if action == "heal":
@@ -295,6 +346,8 @@ class Level1:
                 self.battle.enemy_healed(healed)
             elif action == "defend":
                 self.battle.enemy_defend()
+            elif action == "special":
+                self.battle.enemy_attack(special=True)
             else:
                 self.battle.enemy_attack()
 
@@ -338,6 +391,7 @@ class Level1:
                 color,
                 (x + size // 2 - 1, y - 3, 3, size + 6),
             )
+
     # DRAW
     # --------------------------------------------------
 
@@ -360,13 +414,13 @@ class Level1:
 
             self.player.draw(self.screen)
 
-        if self.enemy.is_alive():
-
+        if self.enemy.is_alive() or self.end_phase in ("attack", "menu"):
             self.enemy.draw(self.screen)
 
-        self._draw_heal_sparkles()
+        if not self.end_phase:
+            self._draw_heal_sparkles()
 
-        if self.battle.player_guarding:
+        if not self.end_phase and self.battle.player_guarding:
             self.combat_hud.draw_guard_indicator(
                 self.screen,
                 self.player_guard_icon_position,
@@ -374,7 +428,7 @@ class Level1:
                 self._defend_sparkle_elapsed(True),
             )
 
-        if self.battle.enemy_guarding:
+        if not self.end_phase and self.battle.enemy_guarding:
             self.combat_hud.draw_guard_indicator(
                 self.screen,
                 self.enemy_guard_icon_position,
@@ -385,19 +439,14 @@ class Level1:
         # HEALTH BARS
         # --------------------------------------------------
 
-        self.player_health_bar.draw(
-            self.screen,
-            self.player.hp,
-            self.player.max_hp
-        )
+        if not self.end_phase:
+            self.player_health_bar.draw(self.screen, self.player.hp, self.player.max_hp)
 
-        self.enemy_health_bar.draw(
-            self.screen,
-            self.enemy.hp,
-            self.enemy.max_hp
-        )
+        if not self.end_phase:
+            self.enemy_health_bar.draw(self.screen, self.enemy.hp, self.enemy.max_hp)
 
-        self.combat_hud.draw_focus_meter(
+        if not self.end_phase:
+            self.combat_hud.draw_focus_meter(
             self.screen,
             pygame.Rect(
                 self.player_health_bar.rect.left,
@@ -410,7 +459,7 @@ class Level1:
             self.battle.player_special_focus_required,
             "PLAYER",
         )
-        self.combat_hud.draw_focus_meter(
+            self.combat_hud.draw_focus_meter(
             self.screen,
             pygame.Rect(
                 self.enemy_health_bar.rect.left,
@@ -421,10 +470,10 @@ class Level1:
             self.battle.enemy_focus,
             self.battle.enemy_focus_cap,
             self.battle.enemy_special_focus_required,
-            "WIZARD",
+                getattr(self.enemy, "display_name", "ENEMY").upper(),
         )
 
-        if self.battle.player_guarding:
+        if not self.end_phase and self.battle.player_guarding:
             self.combat_hud.draw_guard_badge(
                 self.screen,
                 self.player_health_bar.rect,
@@ -432,7 +481,7 @@ class Level1:
                 PLAYER_GUARD_COLOR,
             )
 
-        if self.battle.enemy_guarding:
+        if not self.end_phase and self.battle.enemy_guarding:
             self.combat_hud.draw_guard_badge(
                 self.screen,
                 self.enemy_health_bar.rect,
@@ -444,11 +493,7 @@ class Level1:
         # COMBAT RESULT
         # --------------------------------------------------
 
-        if self.battle.combat_state == "victory":
-
-            image = self.victory_image
-
-        elif self.battle.combat_state == "defeat":
+        if self.battle.combat_state == "defeat":
 
             image = self.defeat_image
 
@@ -470,7 +515,7 @@ class Level1:
                 image_rect
             )
 
-        if self.battle.player_can_act:
+        if not self.end_phase and self.battle.player_can_act:
             self.combat_hud.draw_action_hints(
                 self.screen,
                 self.battle.player_can_use_special,
@@ -479,7 +524,36 @@ class Level1:
                 self.battle.player_special_focus_required,
             )
 
-        self.combat_hud.draw_popups(self.screen, self.battle.popups)
+        if not self.end_phase:
+            self.combat_hud.draw_popups(self.screen, self.battle.popups)
+
+        if self.end_phase == "menu":
+            self.screen.blit(self.pause_overlay, (0, 0))
+            title = pygame.transform.smoothscale(self.victory_image, (440, 150))
+            self.screen.blit(title, title.get_rect(center=(self.WIDTH // 2, self.HEIGHT // 2 - 250)))
+            panel = pygame.Rect(self.WIDTH // 2 - 370, self.HEIGHT // 2 - 190, 740, 330)
+            pygame.draw.rect(self.screen, (28, 24, 34), panel)
+            pygame.draw.rect(self.screen, (190, 150, 88), panel, 4)
+            image_rect = self.reward_image.get_rect(midleft=(panel.left + 24, panel.centery))
+            self.screen.blit(self.reward_image, image_rect)
+            text_x = image_rect.right + 18
+            if self.reward_item.slot == "amulet":
+                lines = (self.reward_item.name, "Reward: Knight's Charm", "+25 Max Health", "+25 Focus capacity")
+            else:
+                lines = (
+                self.reward_item.name,
+                "Reward: Witchmarked Dagger",
+                "Base damage: 8  |  Critical: 30",
+                "Focus cost: 100",
+                )
+            for index, line in enumerate(lines):
+                font = self.result_body_font
+                color = (245, 225, 180) if index == 0 else (225, 220, 230)
+                rendered = font.render(line, True, color)
+                self.screen.blit(rendered, (text_x, panel.top + 34 + index * 46))
+            mouse_position = pygame.mouse.get_pos()
+            button = self.exit_selected if self.exit_rect.collidepoint(mouse_position) else self.exit_normal
+            self.screen.blit(button, self.exit_rect)
 
         # --------------------------------------------------
         # PAUSE MENU

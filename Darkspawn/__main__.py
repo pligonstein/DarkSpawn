@@ -4,7 +4,10 @@ import pygame
 from screens.main_menu import MainMenu
 from screens.map import MapScreen
 from screens.level1 import Level1
+from screens.level2 import Level2
+from screens.armory import ArmoryScreen
 from gameplay.player_profile import PlayerProfile
+from gameplay.progress import ProgressStore
 
 pygame.init()
 
@@ -32,9 +35,17 @@ clock = pygame.time.Clock()
 # --------------------------------------------------
 
 main_menu = MainMenu(screen)
-map_screen = MapScreen(screen)
+progress = ProgressStore()
+map_screen = MapScreen(screen, progress)
 player_profile = PlayerProfile()
-level1 = Level1(screen, player_profile)
+for item_id in progress.data.get("unlocked_items", []):
+    player_profile.add_item(item_id)
+for slot, item_id in progress.data.get("loadout", {}).items():
+    if item_id:
+        player_profile.equip(item_id)
+level1 = Level1(screen, player_profile, progress)
+level2 = Level2(screen, player_profile, progress)
+armory = None
 
 current_screen = "menu"
 
@@ -97,7 +108,10 @@ while running:
             action = main_menu.handle_event(event)
 
             if action == "new_game":
-
+                progress.reset()
+                player_profile = PlayerProfile()
+                level1 = Level1(screen, player_profile, progress)
+                level2 = Level2(screen, player_profile, progress)
                 start_transition("map")
 
             elif action == "continue":
@@ -121,8 +135,14 @@ while running:
                 start_transition("menu")
 
             elif action == "encounter":
-
+                level1 = Level1(screen, player_profile, progress)
                 start_transition("level1")
+            elif action == "level2":
+                level2 = Level2(screen, player_profile, progress)
+                start_transition("level2")
+            elif action == "armory":
+                armory = ArmoryScreen(screen, player_profile, progress)
+                start_transition("armory")
 
         # ----------------------------------------------
         # LEVEL 1
@@ -134,6 +154,16 @@ while running:
 
             if action == "map":
 
+                start_transition("map")
+
+        elif current_screen == "level2":
+            action = level2.handle_event(event)
+            if action == "map":
+                start_transition("map")
+
+        elif current_screen == "armory":
+            action = armory.handle_event(event)
+            if action == "map":
                 start_transition("map")
 
     # --------------------------------------------------
@@ -150,6 +180,8 @@ while running:
     if current_screen == "level1":
 
         level1.update(dt)
+    elif current_screen == "level2":
+        level2.update(dt)
 
     # --------------------------------------------------
     # TRANSITION UPDATE
@@ -198,6 +230,10 @@ while running:
     elif current_screen == "level1":
 
         level1.draw()
+    elif current_screen == "level2":
+        level2.draw()
+    elif current_screen == "armory":
+        armory.draw()
 
     # --------------------------------------------------
     # TRANSITION DRAW

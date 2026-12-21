@@ -69,7 +69,7 @@ class BattleSession:
         self.player_focus_cap = self._scaled_focus(
             DEFAULT_FOCUS_CAP,
             modifiers["focus_cap_multiplier"],
-        )
+        ) + modifiers.get("focus_cap_bonus", 0)
         self.player_special_focus_required = self._scaled_focus(
             DEFAULT_SPECIAL_FOCUS_REQUIRED,
             modifiers["special_focus_required_multiplier"],
@@ -226,10 +226,10 @@ class BattleSession:
                 if not self._finish_if_needed():
                     self.turn_state = self.PLAYER_TURN
 
-    def enemy_attack(self):
+    def enemy_attack(self, special=False):
         if self.turn_state != self.ENEMY_ACTION_PENDING:
             return False
-        self._begin_enemy_attack()
+        self._begin_enemy_attack(is_special=special)
         return True
 
     def enemy_defend(self):
@@ -264,11 +264,23 @@ class BattleSession:
 
     def _begin_enemy_attack(self, is_special=False):
         start_attack = getattr(self.enemy, "start_attack", None)
-        attack_started = callable(start_attack) and start_attack()
+        if callable(start_attack):
+            try:
+                attack_started = start_attack(
+                    is_special=is_special,
+                    target_position=self.player.position,
+                )
+            except TypeError:
+                try:
+                    attack_started = start_attack(is_special=is_special)
+                except TypeError:
+                    attack_started = start_attack()
+        else:
+            attack_started = False
 
         modifiers = self._combat_modifiers()
         base_damage = (
-            self.enemy_special_damage
+            getattr(self.enemy, "special_attack_damage", self.enemy_attack_damage)
             if is_special
             else self.enemy_attack_damage
         )

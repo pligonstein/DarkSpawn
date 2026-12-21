@@ -1,0 +1,14 @@
+{
+  "completed_levels": [
+    "level1",
+    "level2"
+  ],
+  "unlocked_items": [
+    "witchmarked_dagger",
+    "knights_charm"
+  ],
+  "loadout": {
+    "weapon": "witchmarked_dagger",
+    "amulet": "default_amulet"
+  }
+}
