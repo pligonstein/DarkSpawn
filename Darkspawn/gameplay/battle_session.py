@@ -293,9 +293,13 @@ class BattleSession:
         successful_guard = False
 
         if self.player_guarding:
+            guard_reduction = min(
+                1.0,
+                self.player_guard_reduction * modifiers["guard_strength_multiplier"],
+            )
             damage = self._scaled_damage(
                 unguarded_damage,
-                1 - self.player_guard_reduction,
+                1 - guard_reduction,
             )
             successful_guard = damage < unguarded_damage
             self.player_guarding = False
@@ -316,7 +320,10 @@ class BattleSession:
             self._gain_enemy_focus(self.focus_gain_on_attack)
 
         if successful_guard:
-            self._gain_player_focus(self.focus_gain_on_successful_guard)
+            self._gain_player_focus(self._scaled_damage(
+                self.focus_gain_on_successful_guard,
+                modifiers["focus_gain_multiplier"],
+            ))
 
         self.player.take_damage(damage)
         self._add_popup(self.player, f"-{damage}", color, kind="damage")
@@ -367,7 +374,10 @@ class BattleSession:
                 kind="status",
             )
         else:
-            self._gain_player_focus(self.focus_gain_on_attack)
+            self._gain_player_focus(self._scaled_damage(
+                self.focus_gain_on_attack,
+                modifiers["focus_gain_multiplier"],
+            ))
 
         if successful_guard:
             self._gain_enemy_focus(self.focus_gain_on_successful_guard)
@@ -395,6 +405,8 @@ class BattleSession:
             "special_damage_multiplier": 1.0,
             "special_focus_required_multiplier": 1.0,
             "focus_cap_multiplier": 1.0,
+            "focus_gain_multiplier": 1.0,
+            "guard_strength_multiplier": 1.0,
         }
         if self.player_profile is None:
             return defaults

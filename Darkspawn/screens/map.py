@@ -78,6 +78,7 @@ class MapScreen:
                 self.HEIGHT * 0.845
             ),
             pygame.Vector2(self.WIDTH * 0.3605, self.HEIGHT * 0.72),
+            pygame.Vector2(self.WIDTH * 0.58, self.HEIGHT * 0.608),
         ]
         self.prompt_font = pygame.font.Font(None, 32)
 
@@ -118,8 +119,13 @@ class MapScreen:
                                 return None
                             if self.progress.is_level_complete("level2"):
                                 return None
+                        if i == 2:
+                            if not self.progress or not self.progress.is_level_complete("level2"):
+                                return None
+                            if self.progress.is_level_complete("level3"):
+                                return None
                         self.selected_location = i
-                        return "encounter" if i == 0 else "level2"
+                        return ("encounter", "level2", "level3")[i]
 
         return None
 
@@ -137,21 +143,21 @@ class MapScreen:
 
         completed1 = self.progress and self.progress.is_level_complete("level1")
         completed2 = self.progress and self.progress.is_level_complete("level2")
-        if completed1:
-            self._draw_pixel_x(self.map_locations[0])
-        else:
-            pygame.draw.circle(self.screen, (235, 190, 130), self.map_locations[0], 10)
-        if completed2:
-            self._draw_pixel_x(self.map_locations[1])
-        elif completed1:
-            pygame.draw.circle(self.screen, (235, 190, 130), self.map_locations[1], 10)
+        completed3 = self.progress and self.progress.is_level_complete("level3")
+        completed = (completed1, completed2, completed3)
+        unlocked = (True, bool(completed1), bool(completed2))
+        for i, location in enumerate(self.map_locations):
+            if completed[i]:
+                self._draw_pixel_x(location)
+            elif unlocked[i]:
+                pygame.draw.circle(self.screen, (235, 190, 130), location, 10)
 
         mouse = pygame.Vector2(pygame.mouse.get_pos())
         for i, location in enumerate(self.map_locations):
             if mouse.distance_to(location) <= 30:
-                label = "Level 1" if i == 0 else "Level 2"
-                prompt = ("Completed" if completed1 else "Click to enter") if i == 0 else (
-                    "Completed" if completed2 else "Click to enter Level 2" if completed1 else "Complete Level 1 to unlock"
+                label = f"Level {i + 1}"
+                prompt = "Completed" if completed[i] else (
+                    f"Click to enter {label}" if unlocked[i] else f"Complete Level {i} to unlock"
                 )
                 text = self.prompt_font.render(f"{label}  •  {prompt}", True, (245, 230, 205))
                 panel = text.get_rect(midbottom=(round(location.x), round(location.y - 28))).inflate(22, 14)

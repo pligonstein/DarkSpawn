@@ -2,10 +2,10 @@
 
 from characters.enemies.dead_knight import DeadKnight
 from content.items import KNIGHTS_CHARM_ID
-from screens.level1 import Level1
+from screens.level_base import LevelBase
 
 
-class Level2(Level1):
+class Level2(LevelBase):
     LEVEL_ID = "level2"
     BACKGROUND_PATH = "assets/images/Level2/Level2.png"
     ENEMY_CLASS = DeadKnight

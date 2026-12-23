@@ -20,6 +20,8 @@ class ItemDefinition:
     special_damage_multiplier: float = 1.0
     special_focus_required_multiplier: float = 1.0
     focus_cap_multiplier: float = 1.0
+    focus_gain_multiplier: float = 1.0
+    guard_strength_multiplier: float = 1.0
     health_bonus: int = 0
     focus_cap_bonus: int = 0
     attack_frame_path: str = "assets/images/Main_character/Dagger_slash.png"
@@ -41,11 +43,14 @@ class ItemDefinition:
             raise ValueError("Special Focus requirement multiplier must be positive.")
         if self.focus_cap_multiplier <= 0:
             raise ValueError("Focus cap multiplier must be positive.")
+        if self.focus_gain_multiplier <= 0 or self.guard_strength_multiplier <= 0:
+            raise ValueError("Amulet combat multipliers must be positive.")
 
 
 DEFAULT_DAGGER_ID = "default_dagger"
 DEFAULT_AMULET_ID = "default_amulet"
 KNIGHTS_CHARM_ID = "knights_charm"
+TIDEWORN_AMULET_ID = "tideworn_amulet"
 WITCHMARKED_DAGGER_ID = "witchmarked_dagger"
 
 DEFAULT_DAGGER = ItemDefinition(
@@ -90,9 +95,19 @@ KNIGHTS_CHARM = ItemDefinition(
     description="An old charm that raises maximum health and Focus capacity.",
 )
 
+TIDEWORN_AMULET = ItemDefinition(
+    item_id=TIDEWORN_AMULET_ID,
+    name="Tideworn Amulet",
+    slot=AMULET_SLOT,
+    focus_gain_multiplier=1.3,
+    guard_strength_multiplier=1.35,
+    description="A water-worn charm that strengthens guards and helps Focus build faster.",
+)
+
 ITEMS = {
     DEFAULT_DAGGER.item_id: DEFAULT_DAGGER,
     DEFAULT_AMULET.item_id: DEFAULT_AMULET,
     WITCHMARKED_DAGGER.item_id: WITCHMARKED_DAGGER,
     KNIGHTS_CHARM.item_id: KNIGHTS_CHARM,
+    TIDEWORN_AMULET.item_id: TIDEWORN_AMULET,
 }

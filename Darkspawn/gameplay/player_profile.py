@@ -96,5 +96,7 @@ class PlayerProfile:
                 amulet.focus_cap_multiplier if amulet is not None else 1.0
             ),
             "focus_cap_bonus": amulet.focus_cap_bonus if amulet is not None else 0,
+            "focus_gain_multiplier": amulet.focus_gain_multiplier if amulet is not None else 1.0,
+            "guard_strength_multiplier": amulet.guard_strength_multiplier if amulet is not None else 1.0,
             "health_bonus": amulet.health_bonus if amulet is not None else 0,
         }

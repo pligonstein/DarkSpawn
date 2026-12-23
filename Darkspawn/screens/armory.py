@@ -10,6 +10,7 @@ ITEM_IMAGES = {
     "witchmarked_dagger": "assets/images/Items/Witchmarked dagger.png",
     "default_amulet": "assets/images/Items/Broken amulet.png",
     "knights_charm": "assets/images/Items/Knight's charm.png",
+    "tideworn_amulet": "assets/images/Items/Tideworn amulet.png",
 }
 
 
@@ -43,6 +44,14 @@ class ArmoryScreen:
         self.back_normal = pygame.transform.scale(pygame.image.load("assets/images/darkspawn_buttons/back_normal.png").convert_alpha(), self.back_rect.size)
         self.back_selected = pygame.transform.scale(pygame.image.load("assets/images/darkspawn_buttons/back_selected.png").convert_alpha(), self.back_rect.size)
         self.equip_rects = {slot: pygame.Rect(rect.centerx - 130, rect.bottom - 92, 260, 68) for slot, rect in self.panel_rects.items()}
+        self.equip_normal = pygame.transform.scale(
+            pygame.image.load("assets/images/darkspawn_buttons/equip_normal.png").convert_alpha(),
+            (260, 68),
+        )
+        self.equip_selected = pygame.transform.scale(
+            pygame.image.load("assets/images/darkspawn_buttons/eqip_selected.png").convert_alpha(),
+            (260, 68),
+        )
 
     def _cards(self, slot):
         items = self.profile.get_inventory_items(slot)
@@ -74,7 +83,26 @@ class ArmoryScreen:
                 f"Critical damage: {round(20 * item.special_damage_multiplier)}",
                 f"Focus cost: {round(75 * item.special_focus_required_multiplier)}",
             ]
+        if item.focus_gain_multiplier != 1.0 or item.guard_strength_multiplier != 1.0:
+            return [
+                f"Guard reduction: {round(50 * item.guard_strength_multiplier)}%",
+                f"Focus gain: +{round((item.focus_gain_multiplier - 1) * 100)}%",
+            ]
         return [f"Max health: +{item.health_bonus}", f"Focus cap: +{item.focus_cap_bonus}"]
+
+    def _wrap(self, text, font, max_width):
+        lines = []
+        line = ""
+        for word in text.split():
+            candidate = f"{line} {word}".strip()
+            if line and font.size(candidate)[0] > max_width:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        if line:
+            lines.append(line)
+        return lines
 
     def draw(self):
         self.screen.blit(self.background, (0, 0))
@@ -99,31 +127,26 @@ class ArmoryScreen:
                 status = "EQUIPPED" if equipped else "OWNED"
                 self.screen.blit(self.small_font.render(status, True, (205, 173, 120)), (rect.left + 120, rect.top + 48))
                 if chosen:
-                    for j, line in enumerate(self._stats(item)):
-                        self.screen.blit(self.small_font.render(line, True, (223, 218, 210)), (rect.left + 120, rect.top + 74 + j * 23))
+                    stat_y = rect.top + 74
+                    stats = self._stats(item)
+                    if item.slot == WEAPON_SLOT:
+                        stats = [
+                            stats[0],
+                            f"Critical: {round(20 * item.special_damage_multiplier)}    Focus cost: {round(75 * item.special_focus_required_multiplier)}",
+                        ]
+                    for stat in stats:
+                        for line in self._wrap(stat, self.small_font, rect.right - rect.left - 145):
+                            self.screen.blit(self.small_font.render(line, True, (223, 218, 210)), (rect.left + 120, stat_y))
+                            stat_y += 21
             selected = self.profile.loadout.get(slot) if self.selected[slot] is None else self.selected[slot]
             item = next((item for item in self.profile.get_inventory_items(slot) if item.item_id == selected), None)
             if item is not None:
                 description = item.description
-                words = description.split()
-                lines = []
-                line = ""
-                for word in words:
-                    candidate = f"{line} {word}".strip()
-                    if self.small_font.size(candidate)[0] > panel.width - 56 and line:
-                        lines.append(line)
-                        line = word
-                    else:
-                        line = candidate
-                if line:
-                    lines.append(line)
+                lines = self._wrap(description, self.small_font, panel.width - 56)
                 for index, line in enumerate(lines[:3]):
                     self.screen.blit(self.small_font.render(line, True, (214, 203, 188)), (panel.left + 28, panel.top + 500 + index * 25))
-            button = self.back_selected if self.back_rect.collidepoint(mouse) else self.back_normal
             equip = self.equip_rects[slot]
-            pygame.draw.rect(self.screen, (47, 38, 42), equip)
-            pygame.draw.rect(self.screen, (176, 138, 82), equip, 3)
-            label = self.font.render("EQUIP", True, (242, 226, 198))
-            self.screen.blit(label, label.get_rect(center=equip.center))
+            equip_button = self.equip_selected if equip.collidepoint(mouse) else self.equip_normal
+            self.screen.blit(equip_button, equip)
         button = self.back_selected if self.back_rect.collidepoint(mouse) else self.back_normal
         self.screen.blit(button, self.back_rect)
